@@ -3,7 +3,7 @@
 @section('content')
 <div class="dashboard-card">
     <div class="card-header-row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
-        <h3 style="margin:0;border:none;padding:0;">Laporan Pendaftar Program ({{ $daftar->count() }})</h3>
+        <h3 style="margin:0;border:none;padding:0;">Laporan Pendaftar Program ({{ $jumlahTampil }})</h3>
         <a href="{{ route('admin.pendaftaran.export') }}" class="btn-login" style="padding:8px 16px;font-size:12px;flex-shrink:0;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Export CSV
@@ -102,7 +102,14 @@
             </div>
         @endforeach
     @else
-        <p class="text-muted" style="text-align:center;padding:40px;">Belum ada pendaftar program.</p>
+        <p class="text-muted" style="text-align:center;padding:40px;">
+            @if($daftar->count() > 0)
+                Belum ada pendaftar yang cocok dengan jadwal aktif.
+                <span style="display:block;font-size:12px;margin-top:6px;">{{ $daftar->count() }} pendaftaran lama tersimpan, tetapi jadwalnya sudah tidak aktif sehingga tidak ditampilkan di sini.</span>
+            @else
+                Belum ada pendaftar program.
+            @endif
+        </p>
     @endif
 </div>
 @endsection

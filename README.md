@@ -5,9 +5,8 @@ Website profil & pendaftaran program **Rumah Bahasa Surabaya** — program liter
 ## Teknologi
 
 - **Laravel 12** (PHP 8.2+)
-- **PostgreSQL** 15+
-- **Tailwind CSS v4** (via Vite)
-- MySQL / SQLite juga didukung via konfigurasi `.env`
+- **PostgreSQL** 15+ (wajib untuk production; SQLite hanya untuk test)
+- **Tailwind CSS v4** — CSS prebuilt di `public/css/style.css` (Node/Vite tidak diperlukan saat deploy)
 
 ## Fitur
 
@@ -38,7 +37,6 @@ Website profil & pendaftaran program **Rumah Bahasa Surabaya** — program liter
 
 ```bash
 composer install
-npm install
 
 # Setup environment
 cp .env.example .env
@@ -51,22 +49,50 @@ php artisan db:seed
 
 # Storage link (untuk upload gambar & dokumen)
 php artisan storage:link
-
-# Build assets
-npm run build
 ```
 
 ## Akun Default (Seeder)
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | `admin@rumahbahasa.com` | dari env `ADMIN_PASSWORD` (fallback: acak 16 karakter) |
-| Member | `member@example.com` | `member123` |
+| Admin | `admin@rumahbahasa.com` | `ADMIN_PASSWORD` (wajib di production) |
+| Member | `member@example.com` | `member123` (hanya local/testing) |
 
+> Di production, `ADMIN_PASSWORD` wajib diisi sebelum `db:seed`; jika kosong, seeder berhenti dengan error. Akun member demo tidak dibuat di production.
+>
 > **Wajib** ganti password admin di production:
 > ```bash
 > php artisan admin:reset-password admin@rumahbahasa.com password-baru
 > ```
+
+## Deployment Production (Kominfo)
+
+Kebutuhan server: **PHP 8.2+** dengan ekstensi `pdo_pgsql`, `mbstring`, `openssl`, `fileinfo`, `xml`, `ctype`, `json`, `tokenizer`; **PostgreSQL 15+**; Composer; Nginx/Apache. Node.js **tidak diperlukan** karena CSS sudah prebuilt.
+
+```bash
+composer install --no-dev --optimize-autoloader
+cp .env.example .env
+# Edit .env:
+#   APP_ENV=production
+#   APP_DEBUG=false
+#   APP_URL=https://rumahbahasa.surabaya.go.id
+#   DB_* sesuai server
+#   ADMIN_PASSWORD=password-kuat-unik
+php artisan key:generate
+php artisan migrate --force
+php artisan db:seed --force
+php artisan storage:link --force
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+- Document root web server harus ke folder `public`.
+- Pastikan `storage` dan `bootstrap/cache` writable oleh web server.
+- Tambahkan cron: `* * * * * cd /path/to/project && php artisan schedule:run >> /dev/null 2>&1`.
+- Jangan jalankan `setup.bat`, `migrate:fresh`, atau `db:wipe` di server production.
+- Aplikasi saat ini membutuhkan **PostgreSQL**. Jika Kominfo hanya menyediakan MySQL, migration perlu disesuaikan sebelum deploy.
+- `MAIL_MAILER=log` berarti email notifikasi tidak benar-benar terkirim; pesan tetap masuk ke panel admin. Set SMTP jika email diperlukan.
 
 ## Perintah Penting
 

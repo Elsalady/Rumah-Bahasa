@@ -55,7 +55,15 @@ class PendaftaranController extends Controller
             ];
         }
 
-        return view('admin.pendaftaran.index', compact('daftar', 'grup'));
+        // Jumlah pendaftar yang benar-benar tampil di grup (hanya yang jadwalnya
+        // masih aktif). Data lama yang jadwalnya sudah terhapus tidak ikut dihitung.
+        $jumlahTampil = collect($grup)->sum(
+            fn ($modes) => collect($modes)->sum(
+                fn ($kelasList) => collect($kelasList)->sum(fn ($k) => $k['anggota']->count())
+            )
+        );
+
+        return view('admin.pendaftaran.index', compact('daftar', 'grup', 'jumlahTampil'));
     }
 
     public function export()

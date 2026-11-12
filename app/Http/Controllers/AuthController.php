@@ -58,7 +58,7 @@ class AuthController extends Controller
             'foto_profile' => 'required|image|mimes:jpeg,png,jpg|max:2048',
             'ktp' => 'required|image|mimes:jpeg,png,jpg|max:2048',
             'jenis_dokumen' => 'nullable|in:surat_domisili,ktm,kk',
-            'dokumen' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'dokumen' => 'nullable|required_with:jenis_dokumen|image|mimes:jpeg,png,jpg|max:2048',
         ], [
             'email.unique' => 'Email ini sudah terdaftar. Silakan gunakan email lain atau login dengan akun yang sudah ada.',
             'email.required' => 'Email wajib diisi.',
@@ -76,6 +76,7 @@ class AuthController extends Controller
             'jenis_pekerjaan.required' => 'Jenis pekerjaan wajib diisi.',
             'foto_profile.required' => 'Foto profil wajib diunggah.',
             'ktp.required' => 'Scan/foto KTP wajib diunggah.',
+            'dokumen.required_with' => 'Silakan unggah file dokumen pendukung, atau pilih "Tidak ada / tidak perlu".',
         ]);
 
         $data = [
@@ -107,8 +108,8 @@ class AuthController extends Controller
         $data['ktp'] = $ktp->store('member-dokumen', 'public');
         $data['ktp_data'] = User::fileToDataUri($ktp);
 
-        // Upload dokumen pendukung LAINNYA (opsional) — hanya jika jenis dipilih
-        if ($request->filled('jenis_dokumen')) {
+        // Upload dokumen pendukung LAINNYA (opsional) — hanya jika jenis & file dipilih
+        if ($request->filled('jenis_dokumen') && $request->hasFile('dokumen')) {
             $fieldTarget = $request->jenis_dokumen;
             $dok = $request->file('dokumen');
             $data[$fieldTarget] = $dok->store('member-dokumen', 'public');

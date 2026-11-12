@@ -13,12 +13,16 @@
         <p style="color:#8b949e;font-size:13px;margin-top:4px;">Profil</p>
     </div>
     <div class="dashboard-card" style="text-align:center;padding:28px 20px;">
+        <div style="font-size:36px;font-weight:800;color:#e6edf3;">{{ $stats['pendaftar'] }}</div>
+        <p style="color:#8b949e;font-size:13px;margin-top:4px;">Pendaftaran Program</p>
+    </div>
+    <div class="dashboard-card" style="text-align:center;padding:28px 20px;">
         <div style="font-size:36px;font-weight:800;color:#e6edf3;">{{ $stats['pending'] }}</div>
-        <p style="color:#8b949e;font-size:13px;margin-top:4px;">Pending Program</p>
+        <p style="color:#8b949e;font-size:13px;margin-top:4px;">Pendaftaran Pending</p>
     </div>
     <div class="dashboard-card" style="text-align:center;padding:28px 20px;">
         <div style="font-size:36px;font-weight:800;color:#e6edf3;">{{ $stats['confirmed'] }}</div>
-        <p style="color:#8b949e;font-size:13px;margin-top:4px;">Pendaftar Disetujui</p>
+        <p style="color:#8b949e;font-size:13px;margin-top:4px;">Member Disetujui</p>
     </div>
     <div class="dashboard-card" style="text-align:center;padding:28px 20px;">
         <div style="font-size:36px;font-weight:800;color:#e6edf3;">{{ $stats['pending_member'] }}</div>
@@ -26,7 +30,7 @@
     </div>
     <div class="dashboard-card" style="text-align:center;padding:28px 20px;">
         <div style="font-size:36px;font-weight:800;color:#e6edf3;">{{ $stats['member'] }}</div>
-        <p style="color:#8b949e;font-size:13px;margin-top:4px;">Pendaftar</p>
+        <p style="color:#8b949e;font-size:13px;margin-top:4px;">Total Member</p>
     </div>
     <div class="dashboard-card" style="text-align:center;padding:28px 20px;">
         <div style="font-size:36px;font-weight:800;color:#e6edf3;">{{ $stats['jadwal_kelas'] }}</div>

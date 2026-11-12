@@ -44,7 +44,6 @@ Rumah Bahasa Surabaya adalah **program/kegiatan di bawah Dinas Perpustakaan dan 
 |----------|--------------|-------------|
 | PHP | 8.2+ | `php -v` |
 | Composer | 2.x | `composer -v` |
-| Node.js | 18+ | `node -v` |
 | PostgreSQL | 15+ | `psql --version` |
 | Git | any | `git --version` |
 
@@ -53,7 +52,6 @@ Rumah Bahasa Surabaya adalah **program/kegiatan di bawah Dinas Perpustakaan dan 
 ```bash
 cd C:\rumah-bahasa
 composer install
-npm install
 ```
 
 ### Generate app key (coba dulu):
@@ -505,10 +503,9 @@ php artisan make:controller AdminKontakController
 | **Railway / Render** | Prototype / testing |
 
 Persyaratan server:
-- PHP 8.2+
-- PostgreSQL 15+
+- PHP 8.2+ dengan ekstensi `pdo_pgsql`, `mbstring`, `openssl`, `fileinfo`, `xml`, `ctype`, `json`, `tokenizer`
+- PostgreSQL 15+ (wajib; MySQL belum didukung)
 - Composer
-- Node.js & NPM
 - Nginx / Apache
 
 ### 10.2. Langkah deployment
@@ -520,7 +517,6 @@ cd rumah-bahasa
 
 # 2. Install dependencies
 composer install --optimize-autoloader --no-dev
-npm install && npm run build
 
 # 3. Setup environment
 cp .env.example .env
@@ -529,10 +525,13 @@ php artisan key:generate
 #   APP_ENV=production
 #   APP_DEBUG=false          ← kalau true, error bakal bocorin stack trace & info sensitif
 #   APP_URL=https://domain-asli-kamu
+#   ADMIN_PASSWORD=password-kuat-unik
 #   DB_*  → isi kredensial database production
 
 # 4. Migrate database
 php artisan migrate --force
+php artisan db:seed --force
+php artisan storage:link --force
 
 # 5. Cache config
 php artisan config:cache
@@ -556,12 +555,11 @@ Ada 2 cara:
 ADMIN_PASSWORD=password-kuat-unik
 ```
 
-Lalu jalankan:
-```bash
-php artisan db:seed
-```
+`ADMIN_PASSWORD` harus diisi sebelum langkah 4 (`php artisan db:seed --force`). Jangan jalankan `db:seed` dua kali karena data profil bisa duplikat.
 
-> Kalau `ADMIN_PASSWORD` dikosongkan, seeder otomatis bikin password acak 16 karakter.
+> Di production, `ADMIN_PASSWORD` wajib diisi. Jika kosong, `db:seed` berhenti dengan error, bukan membuat password acak.
+>
+> Akun member demo hanya dibuat di local/testing, tidak di production.
 
 **Cara 2 — Reset kapan saja dengan command:**
 
@@ -611,7 +609,7 @@ crontab -e
 ```
 server {
     listen 80;
-    server_name rumah-bahasa-surabaya.go.id;
+    server_name rumahbahasa.surabaya.go.id;
     root /var/www/rumah-bahasa/public;
 
     add_header X-Frame-Options "SAMEORIGIN";
@@ -620,6 +618,7 @@ server {
     index index.php;
 
     charset utf-8;
+    client_max_body_size 8M;
 
     location / {
         try_files $uri $uri/ /index.php?$query_string;

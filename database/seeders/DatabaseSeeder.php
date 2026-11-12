@@ -16,29 +16,38 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Admin default — password ambil dari env ADMIN_PASSWORD (fallback: acak & tampil di log)
-        $adminPassword = env('ADMIN_PASSWORD', Str::password(16));
-        User::firstOrCreate(
-            ['email' => 'admin@rumahbahasa.com'],
-            [
+        if (! User::where('email', 'admin@rumahbahasa.com')->exists()) {
+            $adminPassword = config('admin.password');
+
+            if (blank($adminPassword)) {
+                if (app()->environment('production')) {
+                    throw new \RuntimeException('ADMIN_PASSWORD wajib diisi di production sebelum menjalankan db:seed.');
+                }
+
+                $adminPassword = Str::password(16);
+            }
+
+            User::create([
                 'name' => 'Admin',
+                'email' => 'admin@rumahbahasa.com',
                 'password' => bcrypt($adminPassword),
                 'role' => 'admin',
                 'status' => 'approved',
-            ]
-        );
+            ]);
+        }
 
-        // Member contoh
-        User::firstOrCreate(
-            ['email' => 'member@example.com'],
-            [
-                'name' => 'Member User',
-                'password' => bcrypt('member123'),
-                'role' => 'member',
-                'phone' => '08123456789',
-                'address' => 'Jl. Contoh No.1, Surabaya',
-            ]
-        );
+        if (! app()->environment('production')) {
+            User::firstOrCreate(
+                ['email' => 'member@example.com'],
+                [
+                    'name' => 'Member User',
+                    'password' => bcrypt('member123'),
+                    'role' => 'member',
+                    'phone' => '08123456789',
+                    'address' => 'Jl. Contoh No.1, Surabaya',
+                ]
+            );
+        }
 
         // Profil
         \App\Models\Profil::insert([
@@ -78,5 +87,6 @@ class DatabaseSeeder extends Seeder
             );
         }
 
+        $this->call(BeritaSeeder::class);
     }
 }

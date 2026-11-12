@@ -223,7 +223,7 @@ Semua rute admin dibungkus middleware `['auth','admin.auth']` + prefix `/admin`.
 
 Kartu statistik (9 angka, tanpa visualisasi):
 - Total berita, total profil, jumlah jadwal kelas
-- Pendaftar program: total, `pending`, `confirmed`
+- Pendaftaran program: total & `pending`
 - Member: total, menunggu approval (`pending`), terverifikasi (`approved`)
 - Pesan baru belum dibaca
 - + daftar 5 pendaftar terbaru & 5 pesan terbaru
@@ -532,7 +532,7 @@ Bagian ini sengaja dicatat karena jadi bahan analisis untuk pengembangan tugas a
 | Absensi | Link eksternal ke SIPUS | Tidak ada tabel absensi sendiri, tidak ada rekap kehadiran |
 | Akses peserta | Web saja (Blade server-rendered) | Tidak ada `routes/api.php`, tidak ada token auth, tidak ada PWA |
 | Relasi program ↔ jadwal | Dicocokkan by `LIKE %nama_kelas%` | Bukan foreign key; mengganti nama program diam-diam memutus relasi jadwal |
-| Pengujian | Hanya 2 test bawaan Laravel | Belum ada test fitur aplikasi |
+| Pengujian | Smoke test rute publik/member/admin + alur daftar kelas (`tests/Feature/RouteSmokeTest.php`) | Belum mencakup semua kombinasi validasi & edge case |
 
 ### Command yang tersedia
 

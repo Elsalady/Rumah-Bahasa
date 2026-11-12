@@ -45,6 +45,13 @@ class PendaftaranController extends Controller
                 ->with('error', 'Jadwal kelas tidak ditemukan. Silakan pilih jadwal yang tersedia.');
         }
 
+        // Jadwal yang dipilih harus benar-benar milik program ini (jangan percaya
+        // jadwal_id dari form saja, supaya data program & kelas tidak tercampur).
+        if (!$program->jadwal()->where('jadwal_kelas.id', $jadwal->id)->exists()) {
+            return redirect()->route('member.program.detail', $validated['program'])
+                ->with('error', 'Jadwal yang dipilih bukan untuk program ini. Silakan pilih jadwal yang sesuai.');
+        }
+
         // Tolak jika tanggal jadwal sudah lewat
         if ($jadwal->tanggal && $jadwal->tanggal->lt(\Carbon\Carbon::today())) {
             return redirect()->route('member.program.detail', $validated['program'])
@@ -102,7 +109,7 @@ class PendaftaranController extends Controller
             Pendaftaran::create([
                 'user_id' => auth()->id(),
                 'program' => $validated['program'],
-                'jenis' => $validated['jenis'],
+                'jenis' => $jadwal->jenis,
                 'mode' => $jadwal->mode,
                 'jadwal_id' => $jadwal->id,
                 'status' => 'rejected',
@@ -121,7 +128,7 @@ class PendaftaranController extends Controller
             Pendaftaran::create([
                 'user_id' => auth()->id(),
                 'program' => $validated['program'],
-                'jenis' => $validated['jenis'],
+                'jenis' => $jadwal->jenis,
                 'mode' => $jadwal->mode,
                 'jadwal_id' => $jadwal->id,
                 'status' => 'rejected',
@@ -135,7 +142,7 @@ class PendaftaranController extends Controller
         Pendaftaran::create([
             'user_id' => auth()->id(),
             'program' => $validated['program'],
-            'jenis' => $validated['jenis'],
+            'jenis' => $jadwal->jenis,
             'mode' => $jadwal->mode,
             'jadwal_id' => $jadwal->id,
             'status' => 'confirmed',
