@@ -32,7 +32,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         curl \
     && docker-php-ext-install pdo_pgsql pgsql zip \
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
-    && rm -f /etc/nginx/sites-enabled/default
+    && rm -f /etc/nginx/sites-enabled/default \
+    && echo "clear_env = no" >> /usr/local/etc/php-fpm.d/www.conf
 
 # Salin composer dari stage 1
 COPY --from=composer-stage /app/vendor /app/vendor
@@ -60,6 +61,6 @@ RUN mkdir -p /app/storage/framework/{cache,sessions,views} \
     && chmod -R 775 /app/storage /app/bootstrap/cache \
     && php artisan storage:link || true
 
-EXPOSE 80
+EXPOSE 8080
 
 ENTRYPOINT ["/entrypoint.sh"]

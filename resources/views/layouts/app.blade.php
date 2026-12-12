@@ -406,8 +406,8 @@
                         </div>
                         <div>
                             <h4>Jam Operasional</h4>
-                            <p>Senin — Kamis, 08.00 — 16.00 WIB</p>
-                            <p>Jumat, 08.00 — 14.00 WIB</p>
+                            <p>Senin — Kamis, 07.30 — 16.00 WIB</p>
+                            <p>Jumat, 07.30 — 16.30 WIB</p>
                         </div>
                     </div>
                     <div style="font-size:14px;font-weight:600;color:#ffffff;margin:22px 0 12px;padding-top:18px;border-top:1px solid rgba(255,255,255,0.08);">Sosial Media</div>

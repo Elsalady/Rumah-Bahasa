@@ -1,12 +1,47 @@
 #!/bin/sh
 set -e
 
+# =============================================================
+# Kompatibilitas Railway / Render: samakan nama variabel Postgres
+# Railway meng-inject DATABASE_URL + PG* (bukan DB_*). Petakan ke
+# variabel yang dibaca Laravel supaya cukup "attach" database-nya.
+# =============================================================
+if [ -z "${DB_URL:-}" ] && [ -n "${DATABASE_URL:-}" ]; then
+  export DB_URL="$DATABASE_URL"
+fi
+if [ -z "${DB_CONNECTION:-}" ]; then export DB_CONNECTION="pgsql"; fi
+if [ -z "${DB_HOST:-}" ] && [ -n "${PGHOST:-}" ]; then export DB_HOST="$PGHOST"; fi
+if [ -z "${DB_PORT:-}" ] && [ -n "${PGPORT:-}" ]; then export DB_PORT="$PGPORT"; fi
+if [ -z "${DB_DATABASE:-}" ] && [ -n "${PGDATABASE:-}" ]; then export DB_DATABASE="$PGDATABASE"; fi
+if [ -z "${DB_USERNAME:-}" ] && [ -n "${PGUSER:-}" ]; then export DB_USERNAME="$PGUSER"; fi
+if [ -z "${DB_PASSWORD:-}" ] && [ -n "${PGPASSWORD:-}" ]; then export DB_PASSWORD="$PGPASSWORD"; fi
+
+if [ -z "${APP_ENV:-}" ]; then export APP_ENV="production"; fi
+if [ -z "${APP_DEBUG:-}" ]; then export APP_DEBUG="false"; fi
+# Railway menyediakan domain publik via RAILWAY_PUBLIC_DOMAIN.
+if [ -z "${APP_URL:-}" ] && [ -n "${RAILWAY_PUBLIC_DOMAIN:-}" ]; then
+  export APP_URL="https://${RAILWAY_PUBLIC_DOMAIN}"
+fi
+
+# APP_KEY wajib ada. Railway tidak menyetelnya otomatis; kalau kosong
+# buat sementara untuk boot ini (lebih baik set permanen di Railway).
+if [ -z "${APP_KEY:-}" ]; then
+  echo ">>> WARNING: APP_KEY kosong. Membuat APP_KEY sementara untuk boot ini."
+  export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+fi
+
+echo ">>> DB target: ${DB_CONNECTION}://${DB_USERNAME:-?}@${DB_HOST:-?}:${DB_PORT:-?}/${DB_DATABASE:-?}"
+
 echo ">>> Clearing Laravel caches..."
 rm -rf storage/framework/views/*.php 2>/dev/null || true
 php artisan optimize:clear || true
 
+# Migrasi TIDAK boleh mematikan container. Kalau DB belum siap/kredensial
+# salah, app tetap start supaya Railway tidak menampilkan "failed to respond".
 echo ">>> Running database migrations..."
-php artisan migrate --force --no-interaction
+if ! php artisan migrate --force --no-interaction; then
+  echo ">>> WARNING: migrate gagal. Cek DB_URL/DATABASE_URL atau DB_* di Railway. Container tetap dijalankan."
+fi
 
 echo ">>> Cek isi database (diagnostik)..." 
 php artisan tinker --execute="
