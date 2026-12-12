@@ -89,9 +89,6 @@ ${LISTEN_LINES}
 }
 EOF
 
-echo ">>> Starting PHP-FPM..."
-php-fpm -D
-
 # =============================================================
 # Siapkan database di background supaya port langsung terbuka.
 # Kalau DB belum siap, server tetap jalan (halaman /up tetap 200)
@@ -155,5 +152,36 @@ setup_database() {
 
 setup_database &
 
+start_builtin_server() {
+  echo ">>> FALLBACK: menjalankan php artisan serve di 0.0.0.0:${PORT:-8080}..."
+  exec php artisan serve --host=0.0.0.0 --port="${PORT:-8080}"
+}
+
+echo ">>> Starting PHP-FPM (foreground di background)..."
+php-fpm -F &
+PHP_FPM_PID=$!
+sleep 2
+
+if ! kill -0 "$PHP_FPM_PID" 2>/dev/null; then
+  echo ">>> WARNING: php-fpm gagal start."
+  start_builtin_server
+fi
+
+echo ">>> Testing nginx config..."
+if ! nginx -t; then
+  echo ">>> WARNING: config nginx tidak valid, pakai fallback."
+  start_builtin_server
+fi
+
 echo ">>> Starting nginx on ports:${LISTEN_PORTS}..."
-nginx -g 'daemon off;'
+nginx -g 'daemon off;' &
+NGINX_PID=$!
+sleep 3
+
+if kill -0 "$NGINX_PID" 2>/dev/null; then
+  echo ">>> nginx berjalan (pid $NGINX_PID)."
+  wait "$NGINX_PID"
+else
+  echo ">>> WARNING: nginx gagal start, pakai fallback."
+  start_builtin_server
+fi
