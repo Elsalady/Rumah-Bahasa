@@ -171,6 +171,14 @@ setup_database() {
   \$n = \App\Models\Layanan::whereNotNull('ikon')->update(['ikon' => null]);
   echo 'Ikon dihapus: ' . \$n . ' program.' . PHP_EOL;
   " || true
+
+  # Reset password admin opsional lewat variabel Railway.
+  # Set ADMIN_RESET_PASSWORD di Variables untuk mengganti password admin,
+  # lalu hapus variabelnya setelah berhasil login.
+  if [ -n "${ADMIN_RESET_PASSWORD:-}" ]; then
+    echo ">>> Reset password admin (${ADMIN_EMAIL:-admin@rumahbahasa.com}) dari ADMIN_RESET_PASSWORD..."
+    php artisan admin:reset-password "${ADMIN_EMAIL:-admin@rumahbahasa.com}" "$ADMIN_RESET_PASSWORD" || true
+  fi
 }
 
 setup_database &
