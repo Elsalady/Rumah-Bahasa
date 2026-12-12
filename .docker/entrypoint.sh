@@ -6,8 +6,25 @@ set -e
 # Railway meng-inject DATABASE_URL + PG* (bukan DB_*). Petakan ke
 # variabel yang dibaca Laravel supaya cukup "attach" database-nya.
 # =============================================================
-if [ -z "${DB_URL:-}" ] && [ -n "${DATABASE_URL:-}" ]; then
-  export DB_URL="$DATABASE_URL"
+# Hanya pakai DATABASE_URL kalau bentuknya URL Postgres yang valid.
+# Nilai rusak (mis. cuma daftar nama variabel) diabaikan supaya tidak
+# menimpa DB_HOST/DB_PORT/DB_DATABASE/DB_USERNAME yang sudah benar.
+if [ -z "${DB_URL:-}" ]; then
+  case "${DATABASE_URL:-}" in
+    postgres://*|postgresql://*) export DB_URL="$DATABASE_URL" ;;
+    *)
+      if [ -n "${DATABASE_URL:-}" ]; then
+        echo ">>> WARNING: DATABASE_URL diabaikan (bukan URL postgres yang valid)."
+      fi
+      ;;
+  esac
+fi
+# DB_URL lama yang tidak valid juga dibuang.
+if [ -n "${DB_URL:-}" ]; then
+  case "$DB_URL" in
+    postgres://*|postgresql://*) ;;
+    *) echo ">>> WARNING: DB_URL tidak valid, diabaikan."; unset DB_URL ;;
+  esac
 fi
 if [ -z "${DB_CONNECTION:-}" ]; then export DB_CONNECTION="pgsql"; fi
 if [ -z "${DB_HOST:-}" ] && [ -n "${PGHOST:-}" ]; then export DB_HOST="$PGHOST"; fi
@@ -54,6 +71,7 @@ add_port 8080
 LISTEN_LINES=""
 for p in $LISTEN_PORTS; do
   LISTEN_LINES="${LISTEN_LINES}    listen ${p};
+    listen [::]:${p};
 "
 done
 
