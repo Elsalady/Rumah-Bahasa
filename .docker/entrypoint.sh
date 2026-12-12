@@ -67,6 +67,11 @@ add_port() {
 add_port "${PORT:-8080}"
 add_port 80
 add_port 8080
+add_port 9000
+add_port 3000
+add_port 5000
+add_port 8000
+add_port 10000
 
 LISTEN_LINES=""
 for p in $LISTEN_PORTS; do
@@ -92,7 +97,7 @@ ${LISTEN_LINES}
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
         fastcgi_param PATH_INFO \$fastcgi_path_info;
-        fastcgi_pass 127.0.0.1:9000;
+        fastcgi_pass 127.0.0.1:9001;
         fastcgi_read_timeout 300;
     }
 
