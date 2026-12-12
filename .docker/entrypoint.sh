@@ -36,68 +36,124 @@ echo ">>> Clearing Laravel caches..."
 rm -rf storage/framework/views/*.php 2>/dev/null || true
 php artisan optimize:clear || true
 
-# Migrasi TIDAK boleh mematikan container. Kalau DB belum siap/kredensial
-# salah, app tetap start supaya Railway tidak menampilkan "failed to respond".
-echo ">>> Running database migrations..."
-if ! php artisan migrate --force --no-interaction; then
-  echo ">>> WARNING: migrate gagal. Cek DB_URL/DATABASE_URL atau DB_* di Railway. Container tetap dijalankan."
-fi
+# =============================================================
+# Bangun config nginx. Dengarkan PORT Railway + 80 + 8080 sekaligus
+# supaya target port domain Railway (80/8080/PORT) pasti cocok.
+# =============================================================
+LISTEN_PORTS=""
+add_port() {
+  case " $LISTEN_PORTS " in
+    *" $1 "*) ;;
+    *) LISTEN_PORTS="$LISTEN_PORTS $1" ;;
+  esac
+}
+add_port "${PORT:-8080}"
+add_port 80
+add_port 8080
 
-echo ">>> Cek isi database (diagnostik)..." 
-php artisan tinker --execute="
-echo 'users: ' . \App\Models\User::count() . PHP_EOL;
-echo 'jadwal_kelas: ' . \App\Models\JadwalKelas::count() . PHP_EOL;
-echo 'pendaftaran: ' . \App\Models\Pendaftaran::count() . PHP_EOL;
-echo 'layanan: ' . \App\Models\Layanan::count() . PHP_EOL;
-" || true
+LISTEN_LINES=""
+for p in $LISTEN_PORTS; do
+  LISTEN_LINES="${LISTEN_LINES}    listen ${p};
+"
+done
 
-echo ">>> Backfill umur & rentang_usia dari tanggal_lahir (jika kosong)..." 
-php artisan tinker --execute="
-\$updated = 0;
-foreach (\App\Models\User::whereNotNull('tanggal_lahir')->get() as \$u) {
-    \$umur = \Carbon\Carbon::parse(\$u->tanggal_lahir)->age;
-    \$kategori = \App\Models\User::kategoriUsia(\$u->tanggal_lahir);
-    if (\$u->umur !== \$umur || \$u->rentang_usia !== \$kategori) {
-        \$u->update(['umur' => \$umur, 'rentang_usia' => \$kategori]);
-        \$updated++;
+cat > /etc/nginx/conf.d/default.conf <<EOF
+server {
+${LISTEN_LINES}
+    server_name _;
+    root /app/public;
+    index index.php;
+
+    client_max_body_size 10M;
+
+    location / {
+        try_files \$uri \$uri/ /index.php?\$query_string;
+    }
+
+    location ~ \.php\$ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
+        fastcgi_param PATH_INFO \$fastcgi_path_info;
+        fastcgi_pass 127.0.0.1:9000;
+        fastcgi_read_timeout 300;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    location ~* \.(css|js|jpg|jpeg|png|gif|ico|svg|webp|woff2?)\$ {
+        expires 7d;
+        add_header Cache-Control "public";
     }
 }
-echo 'Backfill umur/rentang_usia: ' . \$updated . ' member.' . PHP_EOL;
-" || true
-
-echo ">>> Membersihkan data duplikat dari seed sebelumnya..."
-php artisan tinker --execute="
-\$dup = \App\Models\Profil::select('judul')->groupBy('judul')->havingRaw('COUNT(*) > 1')->pluck('judul');
-foreach (\$dup as \$judul) {
-    \$ids = \App\Models\Profil::where('judul', \$judul)->orderBy('id')->pluck('id');
-    \App\Models\Profil::whereIn('id', \$ids->slice(1))->delete();
-}
-echo 'Duplikat profil dibersihkan: ' . \$dup->count() . ' judul.' . PHP_EOL;
-" || true
-
-echo ">>> Seeding initial data (hanya jika tabel layanan kosong)..."
-php artisan tinker --execute="
-if (\App\Models\Layanan::count() === 0) {
-    \Illuminate\Support\Facades\Artisan::call('db:seed', ['--force' => true, '--no-interaction' => true]);
-    echo 'Seed selesai.' . PHP_EOL;
-} else {
-    echo 'Data sudah ada, seed dilewati.' . PHP_EOL;
-}
-" || true
-
-echo ">>> Menghapus ikon program kelas (tampilan bersih tanpa ikon)..."
-php artisan tinker --execute="
-\$n = \App\Models\Layanan::whereNotNull('ikon')->update(['ikon' => null]);
-echo 'Ikon dihapus: ' . \$n . ' program.' . PHP_EOL;
-" || true
+EOF
 
 echo ">>> Starting PHP-FPM..."
 php-fpm -D
 
-echo ">>> Konfigurasi port nginx (PORT=${PORT:-8080})..."
-export NGINX_PORT="${PORT:-8080}"
-envsubst '${NGINX_PORT}' < /etc/nginx/conf.d/default.conf > /tmp/nginx-default.conf
-cp /tmp/nginx-default.conf /etc/nginx/conf.d/default.conf
+# =============================================================
+# Siapkan database di background supaya port langsung terbuka.
+# Kalau DB belum siap, server tetap jalan (halaman /up tetap 200)
+# sehingga Railway tidak menampilkan "failed to respond".
+# =============================================================
+setup_database() {
+  echo ">>> Running database migrations..."
+  if ! php artisan migrate --force --no-interaction; then
+    echo ">>> WARNING: migrate gagal. Cek DB_URL/DATABASE_URL atau DB_* di Railway."
+    return 0
+  fi
 
-echo ">>> Starting nginx on port ${NGINX_PORT}..."
+  echo ">>> Cek isi database (diagnostik)..."
+  php artisan tinker --execute="
+  echo 'users: ' . \App\Models\User::count() . PHP_EOL;
+  echo 'jadwal_kelas: ' . \App\Models\JadwalKelas::count() . PHP_EOL;
+  echo 'pendaftaran: ' . \App\Models\Pendaftaran::count() . PHP_EOL;
+  echo 'layanan: ' . \App\Models\Layanan::count() . PHP_EOL;
+  " || true
+
+  echo ">>> Backfill umur & rentang_usia dari tanggal_lahir (jika kosong)..."
+  php artisan tinker --execute="
+  \$updated = 0;
+  foreach (\App\Models\User::whereNotNull('tanggal_lahir')->get() as \$u) {
+      \$umur = \Carbon\Carbon::parse(\$u->tanggal_lahir)->age;
+      \$kategori = \App\Models\User::kategoriUsia(\$u->tanggal_lahir);
+      if (\$u->umur !== \$umur || \$u->rentang_usia !== \$kategori) {
+          \$u->update(['umur' => \$umur, 'rentang_usia' => \$kategori]);
+          \$updated++;
+      }
+  }
+  echo 'Backfill umur/rentang_usia: ' . \$updated . ' member.' . PHP_EOL;
+  " || true
+
+  echo ">>> Membersihkan data duplikat dari seed sebelumnya..."
+  php artisan tinker --execute="
+  \$dup = \App\Models\Profil::select('judul')->groupBy('judul')->havingRaw('COUNT(*) > 1')->pluck('judul');
+  foreach (\$dup as \$judul) {
+      \$ids = \App\Models\Profil::where('judul', \$judul)->orderBy('id')->pluck('id');
+      \App\Models\Profil::whereIn('id', \$ids->slice(1))->delete();
+  }
+  echo 'Duplikat profil dibersihkan: ' . \$dup->count() . ' judul.' . PHP_EOL;
+  " || true
+
+  echo ">>> Seeding initial data (hanya jika tabel layanan kosong)..."
+  php artisan tinker --execute="
+  if (\App\Models\Layanan::count() === 0) {
+      \Illuminate\Support\Facades\Artisan::call('db:seed', ['--force' => true, '--no-interaction' => true]);
+      echo 'Seed selesai.' . PHP_EOL;
+  } else {
+      echo 'Data sudah ada, seed dilewati.' . PHP_EOL;
+  }
+  " || true
+
+  echo ">>> Menghapus ikon program kelas (tampilan bersih tanpa ikon)..."
+  php artisan tinker --execute="
+  \$n = \App\Models\Layanan::whereNotNull('ikon')->update(['ikon' => null]);
+  echo 'Ikon dihapus: ' . \$n . ' program.' . PHP_EOL;
+  " || true
+}
+
+setup_database &
+
+echo ">>> Starting nginx on ports:${LISTEN_PORTS}..."
 nginx -g 'daemon off;'
